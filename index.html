@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Stephan App - Reportes Técnicos</title>
+
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#0044AA">
+
+<!-- jsPDF -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+:root{--primary:#0044AA;--bg:#eef2f6;--card:#fff;--radius:12px}
+*{box-sizing:border-box}
+body{font-family:'Poppins',sans-serif;background:var(--bg);margin:0;padding:16px;display:flex;justify-content:center}
+.container{width:100%;max-width:1100px;background:linear-gradient(145deg,#fff,#f3f6f9);border-radius:var(--radius);padding:20px;box-shadow:0 8px 24px rgba(0,0,0,0.06)}
+.header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{display:flex;align-items:center;gap:10px}
+.logo img{width:56px;height:56px;border-radius:8px;object-fit:cover}
+.h1{font-size:1.2rem;color:var(--primary);font-weight:700}
+.nav{display:flex;gap:8px}
+.btn{padding:10px 12px;border-radius:10px;border:none;cursor:pointer;font-weight:600}
+.btn-primary{background:var(--primary);color:#fff}
+.btn-muted{background:#eef2f6;border:1px solid #e0e6ea}
+.grid{display:grid;grid-template-columns:1fr 360px;gap:18px;margin-top:18px}
+.card{background:var(--card);padding:14px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,0.04)}
+.field{margin-top:10px}
+label{display:block;font-weight:600;margin-bottom:6px}
+input[type="text"],input[type="datetime-local"],textarea,select{width:100%;padding:10px;border-radius:8px;border:1px solid #e3e7eb;background:#fff}
+textarea{min-height:100px}
+.preview-img{width:90px;height:70px;object-fit:cover;border-radius:6px;margin-right:6px;border:1px solid #e6eef6}
+.preview-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.small{font-size:0.9rem;color:#666}
+.hist-list{max-height:300px;overflow:auto}
+.client-list{max-height:200px;overflow:auto}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.signature-pad{border:1px dashed #dfe6ea;border-radius:8px;height:140px}
+.qr-holder{display:flex;justify-content:center;padding:10px}
+.footer{margin-top:14px;text-align:center;color:#666;font-size:0.9rem}
+@media(max-width:980px){.grid{grid-template-columns:1fr;}}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="header">
+    <div class="logo">
+      <img src="assets/logo-placeholder.png" alt="logo">
+      <div>
+        <div class="h1">Stephan App</div>
+        <div class="small">Reportes técnicos · Melisa Suarez</div>
+      </div>
+    </div>
+    <div class="nav">
+      <button class="btn btn-muted" id="installBtn" style="display:none">Instalar App</button>
+      <button class="btn btn-primary" id="logoutBtn">Bloquear (clave)</button>
+    </div>
+  </div>
+
+  <div class="grid">
+    <div>
+      <div class="card" id="mainCard">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <h2 style="margin:0;color:var(--primary)">📋 Nuevo Reporte</h2>
+          <div class="small">10K en memoria · Offline listo</div>
+        </div>
+
+        <div class="field"><label>Técnico</label><input id="tecnico" type="text" placeholder="Nombre técnico"></div>
+        <div class="field"><label>Fecha y hora</label><input id="fecha_trabajo" type="datetime-local"></div>
+        <div class="field"><label>Cliente</label>
+          <div style="display:flex;gap:8px">
+            <input id="cliente" type="text" placeholder="Nombre cliente">
+            <button class="btn btn-muted" id="saveClientBtn">Guardar Cliente</button>
+          </div>
+        </div>
+
+        <div class="field"><label>Seleccionar cliente guardado</label>
+          <select id="clienteSelect"><option value="">-- seleccionar --</option></select>
+        </div>
+
+        <div class="field"><label>Equipo / Accesorio</label><input id="equipo" type="text" placeholder="Bomba, motor..."></div>
+        <div class="field"><label>Falla</label><input id="falla" type="text" placeholder="No enciende"></div>
+        <div class="field"><label>Descripción</label><textarea id="descripcion" placeholder="Detalle..."></textarea></div>
+
+        <div class="field">
+          <label>Fotos (máx 4, 3MB c/u)</label>
+          <input id="fotoInput" type="file" accept="image/*" multiple>
+          <div id="previewArea" class="preview-row"></div>
+        </div>
+
+        <div class="tools">
+          <button class="btn btn-primary" id="sendBtn">Generar PDF y Enviar</button>
+          <button class="btn btn-muted" id="saveDraftBtn">Guardar Borrador</button>
+          <button class="btn" id="duplicateBtn">Duplicar</button>
+          <button class="btn" id="exportCSVBtn">Exportar CSV</button>
+          <button class="btn" id="toggleSignatureBtn">Firma (técnico)</button>
+        </div>
+
+        <div class="field" id="signatureArea" style="display:none;margin-top:10px">
+          <label>Firma digital</label>
+          <canvas id="sigCanvas" class="signature-pad" width="600" height="220"></canvas>
+          <div style="margin-top:8px;display:flex;gap:8px">
+            <button class="btn btn-primary" id="saveSigBtn">Guardar Firma</button>
+            <button class="btn btn-muted" id="clearSigBtn">Limpiar Firma</button>
+          </div>
+        </div>
+
+        <div id="status" class="small" style="margin-top:10px"></div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <h3 style="margin:0;color:var(--primary)">📊 Dashboard</h3>
+        <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+          <div class="card" style="flex:1;min-width:140px">Total reportes<br><strong id="statTotal">0</strong></div>
+          <div class="card" style="flex:1;min-width:140px">Clientes<br><strong id="statClients">0</strong></div>
+          <div class="card" style="flex:1;min-width:140px">Fotos subidas<br><strong id="statPhotos">0</strong></div>
+        </div>
+        <div style="margin-top:10px">
+          <h4 style="margin:6px 0">Últimos reportes</h4>
+          <div id="recentList" class="hist-list small"></div>
+        </div>
+      </div>
+    </div>
+
+    <aside>
+      <div class="card">
+        <h3 style="margin:0;color:var(--primary)">Clientes</h3>
+        <div style="margin-top:8px">
+          <div id="clientsList" class="client-list small"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h3 style="margin:0;color:var(--primary)">Catálogo repuestos</h3>
+        <div id="partsList" class="small" style="margin-top:8px"></div>
+        <div style="margin-top:8px;display:flex;gap:6px">
+          <input id="partName" placeholder="Repuesto">
+          <input id="partPrice" placeholder="Precio">
+          <button class="btn btn-primary" id="addPartBtn">Agregar</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h3 style="margin:0;color:var(--primary)">QR / Verificación</h3>
+        <div id="qrArea" class="qr-holder"></div>
+        <div style="margin-top:8px">
+          <button class="btn" id="generateQRBtn">Generar QR del último PDF</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h3 style="margin:0;color:var(--primary)">Historial</h3>
+        <div id="historyList" class="hist-list small"></div>
+        <div style="margin-top:8px">
+          <button class="btn" id="exportJSONBtn">Exportar JSON</button>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="footer">© Stephan App - Lista para Netlify · Instala como PWA · Diseño por IA</div>
+</div>
+
+<script>
+/* ---------- Config y Keys ---------- */
+const TARGET_EMAIL = 'stephanwelschf@gmail.com';
+const MAX_PHOTOS = 4;
+const MAX_FILE_BYTES = 3 * 1024 * 1024;
+
+/* ---------- Helpers ---------- */
+function $(id){return document.getElementById(id)}
+function uid(){ return crypto && crypto.randomUUID ? crypto.randomUUID() : Date.now().toString() }
+function setStatus(msg, ok){ const s=$('status'); s.innerText=msg; s.style.color= ok? '#1a7f37' : '#8a1f1f' }
+
+/* ---------- Storage keys ---------- */
+const HIST_KEY='stph_hist_v1', CLIENTS_KEY='stph_clients_v1', PARTS_KEY='stph_parts_v1', DRAFT_KEY='stph_draft_v1', SIG_KEY='stph_sig_v1'
+
+/* ---------- State ---------- */
+let imagesBase64 = [];
+let signatureDataUrl = null;
+
+/* ---------- Init ---------- */
+document.addEventListener('DOMContentLoaded', ()=>{
+  // UI hooks
+  $('saveClientBtn').addEventListener('click', saveClient)
+  $('clienteSelect').addEventListener('change', onClientSelect)
+  $('fotoInput').addEventListener('change', handleFiles)
+  $('sendBtn').addEventListener('click', generarYEnviar)
+  $('saveDraftBtn').addEventListener('click', saveDraft)
+  $('viewHistoryBtn')?.addEventListener('click', renderHistory)
+  $('exportJSONBtn').addEventListener('click', exportJSON)
+  $('addPartBtn').addEventListener('click', addPart)
+  $('generateQRBtn').addEventListener('click', generateQR)
+  $('duplicateBtn').addEventListener('click', duplicateReport)
+  $('exportCSVBtn').addEventListener('click', exportCSV)
+  $('toggleSignatureBtn').addEventListener('click', ()=>{$('signatureArea').style.display = $('signatureArea').style.display==='none'?'block':'none'})
+  $('saveSigBtn').addEventListener('click', saveSignature)
+  $('clearSigBtn').addEventListener('click', clearSignature)
+  $('logoutBtn').addEventListener('click', lockApp)
+  $('installBtn').addEventListener('click', installPWA)
+
+  // signature canvas
+  initSignature()
+
+  // populate lists
+  loadClients()
+  loadParts()
+  renderDashboard()
+  loadDraft()
+
+  // PWA install prompt handling
+  window.addEventListener('beforeinstallprompt', (e)=>{ e.preventDefault(); window.deferredPrompt = e; $('installBtn').style.display='inline-block' })
+})
+
+/* ---------- Clients ---------- */
+function loadClients(){
+  const clients = JSON.parse(localStorage.getItem(CLIENTS_KEY)||'[]')
+  const sel=$('clienteSelect'); sel.innerHTML='<option value="">-- seleccionar --</option>'
+  $('clientsList').innerHTML = ''
+  clients.forEach(c=>{
+    const opt = document.createElement('option'); opt.value=c.id; opt.text=c.name; sel.appendChild(opt)
+    const d = document.createElement('div'); d.innerHTML = `<strong>${c.name}</strong><br><small>${c.contact||''}</small>`; $('clientsList').appendChild(d)
+  })
+  $('statClients').innerText = clients.length
+}
+function saveClient(){
+  const name = $('cliente').value.trim()
+  if(!name){ setStatus('Nombre cliente vacío', false); return }
+  const clients = JSON.parse(localStorage.getItem(CLIENTS_KEY)||'[]')
+  const id = uid()
+  clients.push({id,name,contact:''})
+  localStorage.setItem(CLIENTS_KEY, JSON.stringify(clients))
+  setStatus('Cliente guardado', true); loadClients()
+}
+function onClientSelect(){ const id = $('clienteSelect').value; if(!id) return; const clients=JSON.parse(localStorage.getItem(CLIENTS_KEY)||'[]'); const c=clients.find(x=>x.id===id); if(c){$('cliente').value=c.name}}
+
+/* ---------- Parts (catalog) ---------- */
+function loadParts(){ const parts = JSON.parse(localStorage.getItem(PARTS_KEY)||'[]'); const holder=$('partsList'); holder.innerHTML=''; parts.forEach(p=>{ holder.innerHTML += `<div>${p.name} — $${p.price}</div>`}); }
+function addPart(){ const name=$('partName').value.trim(), price=parseFloat($('partPrice').value||0); if(!name){setStatus('Nombre repuesto vacío',false);return} const parts=JSON.parse(localStorage.getItem(PARTS_KEY)||'[]'); parts.push({id:uid(),name,price}); localStorage.setItem(PARTS_KEY, JSON.stringify(parts)); $('partName').value=''; $('partPrice').value=''; loadParts(); setStatus('Repuesto añadido', true)}
+
+/* ---------- Files / Images ---------- */
+async function handleFiles(ev){
+  const files = Array.from(ev.target.files || [])
+  if(files.length > MAX_PHOTOS){ setStatus('Máx '+MAX_PHOTOS+' fotos', false); return }
+  imagesBase64 = []
+  $('previewArea').innerHTML = ''
+  for(const file of files){
+    if(!file.type.startsWith('image/')){ setStatus('Solo imágenes', false); return }
+    if(file.size > MAX_FILE_BYTES){ setStatus('Imagen supera 3MB', false); return }
+    const b64 = await compressImageFile(file, 1200)
+    imagesBase64.push(b64)
+    const img = document.createElement('img'); img.src=b64; img.className='preview-img'; $('previewArea').appendChild(img)
+  }
+  setStatus(imagesBase64.length+' imagen(es) cargada(s)', true)
+  renderDashboard()
+}
+function compressImageFile(file, maxDim){
+  return new Promise(res=>{
+    const reader=new FileReader()
+    reader.onload = ()=>{
+      const img = new Image()
+      img.onload = ()=>{
+        let w=img.width,h=img.height
+        if(w>maxDim||h>maxDim){ const r=Math.max(w/maxDim,h/maxDim); w=Math.round(w/r); h=Math.round(h/r) }
+        const canvas=document.createElement('canvas'); canvas.width=w; canvas.height=h; canvas.getContext('2d').drawImage(img,0,0,w,h)
+        res(canvas.toDataURL('image/jpeg',0.75))
+      }
+      img.src = reader.result
+    }
+    reader.readAsDataURL(file)
+  })
+}
+
+/* ---------- Signature ---------- */
+let sigCanvas, sigCtx, drawing=false
+function initSignature(){
+  sigCanvas = $('sigCanvas'); sigCtx = sigCanvas.getContext('2d')
+  sigCtx.fillStyle='#fff'; sigCtx.fillRect(0,0,sigCanvas.width,sigCanvas.height)
+  sigCtx.strokeStyle='#000'; sigCtx.lineWidth=2
+  sigCanvas.addEventListener('mousedown', ()=>drawing=true)
+  sigCanvas.addEventListener('mouseup', ()=>{ drawing=false; sigCtx.beginPath() })
+  sigCanvas.addEventListener('mouseleave', ()=>{ drawing=false; sigCtx.beginPath() })
+  sigCanvas.addEventListener('mousemove', e=>{ if(!drawing) return; const rect=sigCanvas.getBoundingClientRect(); sigCtx.lineTo(e.clientX-rect.left, e.clientY-rect.top); sigCtx.stroke(); sigCtx.beginPath(); sigCtx.moveTo(e.clientX-rect.left, e.clientY-rect.top) })
+  // touch
+  sigCanvas.addEventListener('touchstart', e=>{ e.preventDefault(); drawing=true; })
+  sigCanvas.addEventListener('touchend', ()=>{ drawing=false; sigCtx.beginPath() })
+  sigCanvas.addEventListener('touchmove', e=>{ e.preventDefault(); if(!drawing) return; const t=e.touches[0]; const rect=sigCanvas.getBoundingClientRect(); sigCtx.lineTo(t.clientX-rect.left, t.clientY-rect.top); sigCtx.stroke(); sigCtx.beginPath(); sigCtx.moveTo(t.clientX-rect.left, t.clientY-rect.top) })
+}
+function saveSignature(){ signatureDataUrl = sigCanvas.toDataURL('image/png'); localStorage.setItem(SIG_KEY, signatureDataUrl); setStatus('Firma guardada', true) }
+function clearSignature(){ sigCtx.clearRect(0,0,sigCanvas.width,sigCanvas.height); sigCtx.fillStyle='#fff'; sigCtx.fillRect(0,0,sigCanvas.width,sigCanvas.height); signatureDataUrl = null; localStorage.removeItem(SIG_KEY); setStatus('Firma limpia', true) }
+
+/* ---------- Drafts ---------- */
+function saveDraft(){ const d = { tecnico:$('tecnico').value, cliente:$('cliente').value, equipo:$('equipo').value, falla:$('falla').value, descripcion:$('descripcion').value, images: imagesBase64, signature: signatureDataUrl, fecha_trabajo: $('fecha_trabajo').value }; localStorage.setItem(DRAFT_KEY, JSON.stringify(d)); setStatus('Borrador guardado', true) }
+function loadDraft(){ const d = JSON.parse(localStorage.getItem(DRAFT_KEY)||'null'); if(!d) return; $('tecnico').value=d.tecnico||''; $('cliente').value=d.cliente||''; $('equipo').value=d.equipo||''; $('falla').value=d.falla||''; $('descripcion').value=d.descripcion||''; if(d.images){ imagesBase64=d.images; $('previewArea').innerHTML = imagesBase64.map(u=>`<img src="${u}" class="preview-img">`).join('') } if(d.signature){ signatureDataUrl=d.signature; setStatus('Borrador cargado (incluye firma si existía)', true) } }
+
+/* ---------- Generate PDF and send via Netlify Function ---------- */
+function arrayBufferToBase64(buffer){
+  let binary=''; const bytes=new Uint8Array(buffer); const chunk=0x8000; for(let i=0;i<bytes.length;i+=chunk){ binary += String.fromCharCode.apply(null, bytes.subarray(i, i+chunk)); } return btoa(binary);
+}
+
+async function generarYEnviar(){
+  if(!$('tecnico').value.trim()||!$('equipo').value.trim()||!$('descripcion').value.trim()){ setStatus('Completa Técnico, Equipo y Descripción', false); return }
+  setStatus('Generando PDF...', true)
+  const { jsPDF } = window.jspdf
+  const doc = new jsPDF({unit:'pt',format:'a4'})
+  doc.setFontSize(16); doc.setTextColor(0,68,170); doc.text('INFORME DE SERVICIO TÉCNICO', 300, 40, {align:'center'})
+  doc.setFontSize(10); doc.setTextColor(0); doc.text(`Generado: ${new Date().toLocaleString()}`,40,70)
+  doc.text(`Técnico: ${$('tecnico').value}`,40,85); doc.text(`Cliente: ${$('cliente').value}`,40,100)
+  doc.text(`Equipo: ${$('equipo').value}`,40,130); doc.text(`Falla: ${$('falla').value}`,40,145)
+  doc.text(`Fecha trabajo: ${new Date($('fecha_trabajo').value).toLocaleString()}`,40,160)
+  doc.text('Descripción:',40,190)
+  const desc = doc.splitTextToSize($('descripcion').value, 480); doc.text(desc,40,205)
+  let y = 205 + desc.length*12 + 10
+  if(imagesBase64.length){
+    doc.setFontSize(12); doc.text('EVIDENCIA FOTOGRÁFICA:',40,y); y+=8
+    let x=40
+    for(const img of imagesBase64){
+      if(y>700){ doc.addPage(); y=40; x=40 }
+      try{ doc.addImage(img,'JPEG',x,y,110,80) }catch(e){ console.warn('img add error',e) }
+      x += 120
+      if(x>450){ x=40; y+=100 }
+    }
+  }
+  if(signatureDataUrl){
+    if(y>620){ doc.addPage(); y=40 }
+    doc.addImage(signatureDataUrl,'PNG',40,y+10,180,60)
+    doc.text('Firma del técnico', 40, y+80)
+    y += 90
+  }
+  const fechaGeneracion = new Date().toLocaleString()
+  doc.setFontSize(9); doc.text(`Documento generado: ${fechaGeneracion}`,40,780)
+  const arrayBuf = doc.output('arraybuffer')
+  const pdfBase64 = arrayBufferToBase64(arrayBuf)
+  const filename = `Reporte_${($('cliente').value||'cliente').replace(/\s+/g,'_')}_${($('equipo').value||'equipo').replace(/\s+/g,'_')}.pdf`
+  setStatus('Enviando al servidor...', true)
+  try{
+    const payload = { filename, pdfBase64, cliente:$('cliente').value, equipo:$('equipo').value, tecnico:$('tecnico').value, fechaTrabajo:new Date($('fecha_trabajo').value).toLocaleString(), fechaGeneracion, toEmail: TARGET_EMAIL }
+    const resp = await fetch('/.netlify/functions/sendMail', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload) })
+    const json = await resp.json()
+    if(resp.ok){ setStatus('Enviado correctamente', true); saveHistory({id:uid(),filename,cliente:$('cliente').value,equipo:$('equipo').value,fechaGeneracion,tecnico:$('tecnico').value}); renderDashboard(); }
+    else{ console.error(json); setStatus('Error en envío: '+(json.error||'ver consola'), false) }
+  }catch(e){ console.error(e); setStatus('Fallo comunicación', false) }
+}
+
+/* ---------- History ---------- */
+function saveHistory(item){
+  const arr = JSON.parse(localStorage.getItem(HIST_KEY)||'[]'); arr.push(item); localStorage.setItem(HIST_KEY, JSON.stringify(arr)); renderHistory()
+}
+function renderHistory(){
+  const h = JSON.parse(localStorage.getItem(HIST_KEY)||'[]'); $('historyList').innerHTML = ''; $('recentList').innerHTML = ''
+  h.slice().reverse().forEach(r=>{
+    $('historyList').innerHTML += `<div style="margin-bottom:8px"><strong>${r.cliente}</strong><br><small>${r.filename} · ${r.fechaGeneracion}</small></div>`
+    $('recentList').innerHTML += `<div style="margin-bottom:6px"><strong>${r.cliente}</strong> · ${r.equipo}</div>`
+  })
+  $('statTotal').innerText = h.length
+}
+
+/* ---------- QR ---------- */
+function generateQR(){
+  const h = JSON.parse(localStorage.getItem(HIST_KEY)||'[]'); if(!h.length){ setStatus('No hay reportes aún', false); return }
+  const last = h[h.length-1]; $('qrArea').innerHTML = ''; new QRCode($('qrArea'), {text: JSON.stringify({id:last.id,cliente:last.cliente,filename:last.filename,date:last.fechaGeneracion}), width:150, height:150})
+}
+
+/* ---------- Duplicate ---------- */
+function duplicateReport(){
+  const data = { tecnico:$('tecnico').value, cliente:$('cliente').value, equipo:$('equipo').value, falla:$('falla').value, descripcion:$('descripcion').value, images:imagesBase64 }
+  localStorage.setItem(DRAFT_KEY, JSON.stringify(data)); setStatus('Reporte duplicado a borrador', true)
+}
+
+/* ---------- Export ---------- */
+function exportJSON(){ const data = localStorage.getItem(HIST_KEY)||'[]'; const blob=new Blob([data],{type:'application/json'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`historial_${new Date().toISOString().slice(0,10)}.json`; a.click(); setStatus('JSON descargado', true) }
+function exportCSV(){
+  const arr = JSON.parse(localStorage.getItem(HIST_KEY)||'[]')
+  if(!arr.length){ setStatus('No hay datos', false); return }
+  const rows = [['id','cliente','equipo','filename','fecha']].concat(arr.map(r=>[r.id,r.cliente,r.equipo,r.filename,r.fechaGeneracion]))
+  const csv = rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n')
+  const blob=new Blob([csv],{type:'text/csv'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='historial.csv'; a.click(); setStatus('CSV descargado', true)
+}
+
+/* ---------- Dashboard render ---------- */
+function renderDashboard(){ const parts = JSON.parse(localStorage.getItem(PARTS_KEY)||'[]'); $('statPhotos').innerText = imagesBase64.length; renderHistory(); }
+
+/* ---------- Lock (simple pin) ---------- */
+function lockApp(){
+  const pin = prompt('Introduce clave de acceso','3232'); if(pin===null) return
+  if(pin==='3232'){ setStatus('App desbloqueada', true) } else { alert('Clave incorrecta'); setStatus('Bloqueada', false) }
+}
+
+/* ---------- PWA install ---------- */
+function installPWA(){ if(window.deferredPrompt){ window.deferredPrompt.prompt(); window.deferredPrompt.userChoice.then(()=>{ window.deferredPrompt = null; $('installBtn').style.display='none' }) } }
+
+</script>
+
+</body>
+</html>

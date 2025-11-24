@@ -1,0 +1,1 @@
+Stephan App - Instrucciones:\n\n1) Subir este proyecto a GitHub and connect to Netlify.\n2) In Netlify Site settings -> Environment variables, add:\n   RESEND_API_KEY = <your_resend_api_key>\n   RESEND_FROM_EMAIL = stephanwelschf@gmail.com\n3) Deploy. Ensure 'netlify/functions' folder is present.\n4) Open site and test generating a report.\n
